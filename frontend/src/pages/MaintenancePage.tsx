@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock3,
+  Plus,
   Search,
   UserRound,
   Wrench,
@@ -18,9 +19,14 @@ import {
 import { useAuth } from '../auth/authContext'
 import { ApiError } from '../services/api'
 import {
+  createMaintenanceRecord,
   getMaintenanceRecords,
   updateMaintenanceRecord,
 } from '../services/maintenance'
+import {
+  getAlerts,
+  getAlertSensors,
+} from '../services/alerts'
 import {
   getMachineMaintenanceEffectiveness,
   getMachines,
@@ -30,6 +36,10 @@ import type {
   MachineMaintenanceEffectiveness,
   MachineMaintenanceRecord,
 } from '../types/machine'
+import type {
+  Alert,
+  AlertSensorContext,
+} from '../types/alert'
 
 type MaintenancePageData = {
   records: MachineMaintenanceRecord[]
@@ -179,6 +189,42 @@ export function MaintenancePage() {
   const [selectedRecordId, setSelectedRecordId] =
     useState<number | null>(null)
 
+  const [showCreateForm, setShowCreateForm] = useState(false)
+
+  const [creatingMaintenance, setCreatingMaintenance] =
+    useState(false)
+
+  const [createError, setCreateError] =
+    useState<string | null>(null)
+
+  const [createNotice, setCreateNotice] =
+    useState<string | null>(null)
+
+  const [createMachineId, setCreateMachineId] =
+    useState('')
+
+  const [createMaintenanceType, setCreateMaintenanceType] =
+    useState<'preventive' | 'corrective'>('preventive')
+
+  const [createDescription, setCreateDescription] =
+    useState('')
+
+  const [createAlertId, setCreateAlertId] =
+    useState('')
+
+  const [createAlerts, setCreateAlerts] =
+    useState<Alert[]>([])
+
+  const [createAlertSensors, setCreateAlertSensors] =
+    useState<AlertSensorContext[]>([])
+
+  const [loadingCreateOptions, setLoadingCreateOptions] =
+    useState(false)
+
+  const [createOptionsError, setCreateOptionsError] =
+    useState<string | null>(null)
+
+
 
   const [
     maintenanceEffectiveness,
@@ -241,6 +287,51 @@ export function MaintenancePage() {
     }
   }, [])
 
+
+  useEffect(() => {
+    if (!showCreateForm || !canUpdateMaintenance) {
+      return
+    }
+
+    let cancelled = false
+
+    async function loadCreateOptions() {
+      setLoadingCreateOptions(true)
+      setCreateOptionsError(null)
+
+      try {
+        const [alerts, sensors] = await Promise.all([
+          getAlerts(),
+          getAlertSensors(),
+        ])
+
+        if (!cancelled) {
+          setCreateAlerts(alerts)
+          setCreateAlertSensors(sensors)
+        }
+      } catch (requestError) {
+        if (!cancelled) {
+          setCreateOptionsError(
+            requestError instanceof ApiError
+              ? requestError.message
+              : 'Unable to load alert options.',
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingCreateOptions(false)
+        }
+      }
+    }
+
+    void loadCreateOptions()
+
+    return () => {
+      cancelled = true
+    }
+  }, [showCreateForm, canUpdateMaintenance])
+
+
   const records = useMemo(
     () => data?.records ?? [],
     [data],
@@ -261,6 +352,36 @@ export function MaintenancePage() {
       ),
     [machines],
   )
+
+
+  const availableCreateAlerts = useMemo(() => {
+    if (!createMachineId) {
+      return []
+    }
+
+    const machineId = Number(createMachineId)
+
+    const machineSensorIds = new Set(
+      createAlertSensors
+        .filter((sensor) => sensor.machine_id === machineId)
+        .map((sensor) => sensor.id),
+    )
+
+    return createAlerts
+      .filter((alert) =>
+        machineSensorIds.has(alert.sensor_id),
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() -
+          new Date(a.created_at).getTime(),
+      )
+  }, [
+    createMachineId,
+    createAlertSensors,
+    createAlerts,
+  ])
+
 
   const filteredRecords = useMemo(() => {
     const query = normalizeValue(search)
@@ -380,6 +501,101 @@ export function MaintenancePage() {
       cancelled = true
     }
   }, [selectedMachineId, maintenanceRefreshToken])
+
+
+  async function handleCreateMaintenance() {
+    if (!canUpdateMaintenance || creatingMaintenance) {
+      return
+    }
+
+    const machineId = Number(createMachineId)
+    const description = createDescription.trim()
+    const alertId = createAlertId
+      ? Number(createAlertId)
+      : null
+
+    setCreateError(null)
+    setCreateNotice(null)
+
+    if (
+      !Number.isInteger(machineId) ||
+      machineId <= 0 ||
+      !machinesById.has(machineId)
+    ) {
+      setCreateError('Please select a valid machine.')
+      return
+    }
+
+    if (!description) {
+      setCreateError('Please enter a maintenance description.')
+      return
+    }
+
+    if (
+      alertId !== null &&
+      !availableCreateAlerts.some(
+        (alert) => alert.id === alertId,
+      )
+    ) {
+      setCreateError(
+        'The selected alert does not belong to this machine.',
+      )
+      return
+    }
+
+    setCreatingMaintenance(true)
+
+    try {
+      const newRecord = await createMaintenanceRecord({
+        machine_id: machineId,
+        maintenance_type: createMaintenanceType,
+        description,
+        alert_id: alertId,
+      })
+
+      setData((current) => {
+        if (!current) {
+          return current
+        }
+
+        return {
+          ...current,
+          records: [
+            newRecord,
+            ...current.records,
+          ],
+        }
+      })
+
+      setSearch('')
+      setStatusFilter('all')
+      setTypeFilter('all')
+      setSelectedRecordId(newRecord.id)
+
+      setCreateDescription('')
+      setCreateAlertId('')
+
+      setActionError(null)
+      setActionNotice(null)
+
+      setCreateNotice(
+        `Maintenance record #${newRecord.id} created successfully.`,
+      )
+
+      setMaintenanceRefreshToken(
+        (current) => current + 1,
+      )
+    } catch (requestError) {
+      setCreateError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Unable to create the maintenance record.',
+      )
+    } finally {
+      setCreatingMaintenance(false)
+    }
+  }
+
 
   async function handleStatusChange(
     nextStatus: MaintenanceStatus,
@@ -576,10 +792,213 @@ export function MaintenancePage() {
               <h2>Maintenance register</h2>
             </div>
 
-            <span className="maintenance-result-count">
-              {filteredRecords.length}
-            </span>
+            <div className="maintenance-header-actions">
+              <span className="maintenance-result-count">
+                {filteredRecords.length}
+              </span>
+
+              {canUpdateMaintenance && (
+                <button
+                  type="button"
+                  className="maintenance-create-button"
+                  disabled={loading || creatingMaintenance}
+                  aria-expanded={showCreateForm}
+                  onClick={() => {
+                    setShowCreateForm((current) => !current)
+                    setCreateError(null)
+                    setCreateOptionsError(null)
+                    setCreateNotice(null)
+                  }}
+                >
+                  <Plus size={16} />
+
+                  {showCreateForm
+                    ? 'Close form'
+                    : 'Create maintenance'}
+                </button>
+              )}
+            </div>
           </div>
+          {showCreateForm && canUpdateMaintenance && (
+            <form
+              className="maintenance-create-form"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void handleCreateMaintenance()
+              }}
+            >
+              <div className="maintenance-create-heading">
+                <div>
+                  <span className="panel-eyebrow">
+                    New intervention
+                  </span>
+
+                  <h3>Create maintenance record</h3>
+
+                  <p>
+                    Register a preventive or corrective intervention
+                    for one of your machines.
+                  </p>
+                </div>
+              </div>
+
+              <div className="maintenance-create-grid">
+                <label className="maintenance-create-field">
+                  <span>Machine *</span>
+
+                  <select
+                    value={createMachineId}
+                    onChange={(event) => {
+                      setCreateMachineId(event.target.value)
+                      setCreateAlertId('')
+                    }}
+                    required
+                  >
+                    <option value="">Select a machine</option>
+
+                    {machines.map((machine) => (
+                      <option
+                        key={machine.id}
+                        value={machine.id}
+                      >
+                        {machine.name} (
+                        {machine.code ?? `Machine #${machine.id}`})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="maintenance-create-field">
+                  <span>Maintenance type *</span>
+
+                  <select
+                    value={createMaintenanceType}
+                    onChange={(event) =>
+                      setCreateMaintenanceType(
+                        event.target.value as 'preventive' | 'corrective',
+                      )
+                    }
+                  >
+                    <option value="preventive">
+                      Preventive
+                    </option>
+
+                    <option value="corrective">
+                      Corrective
+                    </option>
+                  </select>
+                </label>
+
+                <label className="maintenance-create-field maintenance-create-field-full">
+                  <span>Linked alert (optional)</span>
+
+                  <select
+                    value={createAlertId}
+                    onChange={(event) =>
+                      setCreateAlertId(event.target.value)
+                    }
+                    disabled={
+                      !createMachineId ||
+                      loadingCreateOptions ||
+                      availableCreateAlerts.length === 0
+                    }
+                  >
+                    <option value="">
+                      No linked alert
+                    </option>
+
+                    {availableCreateAlerts.map((alert) => {
+                      const sensor = createAlertSensors.find(
+                        (item) => item.id === alert.sensor_id,
+                      )
+
+                      return (
+                        <option
+                          key={alert.id}
+                          value={alert.id}
+                        >
+                          #{alert.id} — {sensor?.name ?? 'Sensor'} —{' '}
+                          {formatLabel(alert.severity)} —{' '}
+                          {formatLabel(alert.status)}
+                        </option>
+                      )
+                    })}
+                  </select>
+
+                  <small>
+                    {loadingCreateOptions
+                      ? 'Loading available alerts...'
+                      : createOptionsError
+                        ? createOptionsError
+                        : !createMachineId
+                          ? 'Select a machine to see its alerts.'
+                          : availableCreateAlerts.length === 0
+                            ? 'No alerts are available for this machine.'
+                            : 'Only alerts belonging to the selected machine are shown.'}
+                  </small>
+                </label>
+
+                <label className="maintenance-create-field maintenance-create-field-full">
+                  <span>Maintenance description *</span>
+
+                  <textarea
+                    value={createDescription}
+                    onChange={(event) =>
+                      setCreateDescription(event.target.value)
+                    }
+                    placeholder="Describe the maintenance work to be performed..."
+                    rows={4}
+                    required
+                  />
+                </label>
+              </div>
+
+              {createError && (
+                <div
+                  className="maintenance-create-feedback maintenance-create-feedback-error"
+                  role="alert"
+                >
+                  {createError}
+                </div>
+              )}
+
+              {createNotice && (
+                <div
+                  className="maintenance-create-feedback maintenance-create-feedback-success"
+                  role="status"
+                >
+                  {createNotice}
+                </div>
+              )}
+
+              <div className="maintenance-create-actions">
+                <button
+                  type="button"
+                  className="maintenance-create-cancel"
+                  disabled={creatingMaintenance}
+                  onClick={() => {
+                    setShowCreateForm(false)
+                    setCreateError(null)
+                    setCreateNotice(null)
+                  }}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="maintenance-create-submit"
+                  disabled={creatingMaintenance || loading}
+                >
+                  <Plus size={16} />
+
+                  {creatingMaintenance
+                    ? 'Creating...'
+                    : 'Create maintenance'}
+                </button>
+              </div>
+            </form>
+          )}
 
           <div className="maintenance-toolbar">
             <label className="maintenance-search">

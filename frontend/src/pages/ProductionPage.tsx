@@ -1685,18 +1685,6 @@ export function ProductionPage() {
                                   OEE details
                                 </h3>
                               </div>
-
-                              <strong>
-                                {loadingRunOEE
-                                  ? 'Loading...'
-                                  : selectedRunOEE
-                                      ?.production_run_id
-                                      === run.id
-                                    ? formatPercentage(
-                                        selectedRunOEE.oee,
-                                      )
-                                    : '—'}
-                              </strong>
                             </div>
 
                             {loadingRunOEE && (
