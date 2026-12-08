@@ -48,6 +48,12 @@ async def create_sensor_reading_endpoint(
             detail="Sensor not found",
         )
 
+    if sensor.status.strip().lower() == "inactive":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Sensor is inactive and cannot accept new readings",
+        )
+
     reading = await create_sensor_reading(
         db,
         reading_data,
