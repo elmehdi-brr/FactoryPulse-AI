@@ -58,6 +58,11 @@ const navigation = [
     icon: Boxes,
   },
   {
+    label: 'Sensors',
+    path: '/sensors',
+    icon: Activity,
+  },
+  {
     label: 'Alerts',
     path: '/alerts',
     icon: ShieldAlert,

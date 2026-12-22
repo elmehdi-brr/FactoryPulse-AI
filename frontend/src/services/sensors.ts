@@ -1,3 +1,4 @@
+
 import {
   ApiError,
   apiRequest,
@@ -13,10 +14,65 @@ import type {
   SensorAIConfigValues,
 } from '../types/sensor-ai-config'
 
+export type SensorCreatePayload = Pick<
+  MachineSensor,
+  'machine_id' | 'name' | 'sensor_type' | 'unit'
+> &
+  Partial<Pick<MachineSensor, 'status'>>
+
+export type SensorUpdatePayload = Partial<
+  Pick<
+    MachineSensor,
+    'machine_id' | 'name' | 'sensor_type' | 'unit' | 'status'
+  >
+>
+
 export async function getSensors(): Promise<
   MachineSensor[]
 > {
   return apiRequest<MachineSensor[]>('/sensors')
+}
+
+export async function createSensor(
+  payload: SensorCreatePayload,
+): Promise<MachineSensor> {
+  return apiRequest<MachineSensor>(
+    '/sensors',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    },
+  )
+}
+
+export async function updateSensor(
+  sensorId: number,
+  payload: SensorUpdatePayload,
+): Promise<MachineSensor> {
+  return apiRequest<MachineSensor>(
+    `/sensors/${sensorId}`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    },
+  )
+}
+
+export async function deleteSensor(
+  sensorId: number,
+): Promise<void> {
+  return apiRequest<void>(
+    `/sensors/${sensorId}`,
+    {
+      method: 'DELETE',
+    },
+  )
 }
 
 export async function getSensorAIConfig(

@@ -16,6 +16,7 @@ import { MachinesPage } from '../pages/MachinesPage'
 import { MaintenancePage } from '../pages/MaintenancePage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { ProfilePage } from '../pages/ProfilePage'
+import { SensorsPage } from '../pages/SensorsPage'
 
 export function AppRouter() {
   return (
@@ -63,6 +64,11 @@ export function AppRouter() {
               <Route
                 path="/machines"
                 element={<MachinesPage />}
+              />
+
+              <Route
+                path="/sensors"
+                element={<SensorsPage />}
               />
 
               <Route

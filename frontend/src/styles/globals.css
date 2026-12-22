@@ -11070,3 +11070,223 @@ a {
     overflow: visible;
   }
 }
+
+
+
+
+/* =========================================================
+   SENSOR MANAGEMENT — SETTINGS DESIGN EXTENSION
+   ========================================================= */
+
+.sensor-management-page {
+  max-width: 1440px;
+}
+
+.sensor-management-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sensor-management-add-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 1px solid rgba(76, 190, 139, 0.35);
+  border-radius: 9px;
+  color: #ffffff;
+  background: #237d57;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.sensor-management-add-button:hover:not(:disabled) {
+  background: #299566;
+  border-color: #55c995;
+}
+
+.sensor-management-add-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.sensor-management-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 0.9rem;
+  padding: 0 11px;
+  border: 1px solid rgba(155, 178, 169, 0.15);
+  border-radius: 10px;
+  color: #a4b6ae;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.sensor-management-search:focus-within {
+  border-color: rgba(76, 190, 139, 0.5);
+}
+
+.sensor-management-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 0;
+  border: 0;
+  outline: none;
+  color: #e7f0eb;
+  background: transparent;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.sensor-management-search input::placeholder {
+  color: #91a39b;
+}
+
+.sensor-management-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+
+.settings-sensor-status {
+  white-space: nowrap;
+  text-align: center;
+}
+
+.sensor-management-status-inactive {
+  border-color: rgba(155, 178, 169, 0.16);
+  background: rgba(155, 178, 169, 0.07);
+  color: #aabbb4;
+}
+
+.sensor-management-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.sensor-management-detail-grid > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.95rem;
+  border: 1px solid rgba(155, 178, 169, 0.12);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.sensor-management-detail-grid span {
+  color: #91a39b;
+  font-size: 0.75rem;
+}
+
+.sensor-management-detail-grid strong {
+  color: #e7f0eb;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.sensor-management-lifecycle {
+  padding: 1rem;
+  border: 1px solid rgba(76, 190, 139, 0.18);
+  border-radius: 11px;
+  background: rgba(35, 125, 87, 0.06);
+}
+
+.sensor-management-lifecycle strong {
+  color: #e7f0eb;
+  font-size: 0.88rem;
+}
+
+.sensor-management-lifecycle p {
+  margin: 0.45rem 0 0;
+  color: #a4b6ae;
+  font-size: 0.79rem;
+  line-height: 1.6;
+}
+
+.sensor-management-heading-actions .settings-access-pill {
+  white-space: nowrap;
+}
+
+.sensor-management-close-button,
+.sensor-management-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid rgba(155, 178, 169, 0.18);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+  color: #d9e5df;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sensor-management-close-button:hover,
+.sensor-management-secondary-button:hover:not(:disabled) {
+  border-color: rgba(76, 190, 139, 0.45);
+  background: rgba(76, 190, 139, 0.07);
+}
+
+.sensor-management-secondary-button:disabled,
+.sensor-management-close-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sensor-management-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+@media (max-width: 1000px) {
+  .sensor-management-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .sensor-management-heading-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .sensor-management-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sensor-management-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sensor-management-form-actions {
+    width: 100%;
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .sensor-management-form-actions > button {
+    width: 100%;
+  }
+
+  .sensor-management-heading-actions .settings-access-pill {
+    max-width: 100%;
+  }
+}
