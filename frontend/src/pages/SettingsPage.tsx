@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react'
-import { motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { useAuth } from '../auth/authContext'
@@ -210,6 +209,16 @@ export function SettingsPage() {
     setFeedback(null)
   }
 
+  function selectSensor(sensorId: number | null) {
+    setSelectedSensorId(sensorId)
+    setConfiguration(null)
+    setDraft(null)
+    setConfigError(null)
+    setFormError(null)
+    setFeedback(null)
+    setLoadingConfig(false)
+  }
+
   async function handleSave() {
     if (!selectedSensor || !draft || !canManage) return
 
@@ -282,7 +291,7 @@ export function SettingsPage() {
             Platform configuration
           </p>
 
-          <h1>Settings.</h1>
+          <h1>AI detection settings.</h1>
 
           <p>
             Configure sensor-level anomaly detection,
@@ -306,84 +315,8 @@ export function SettingsPage() {
         </div>
       )}
 
-      <section className="settings-summary-grid">
-        <motion.article
-          className="settings-summary-card"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
-          <div className="settings-summary-icon">
-            <Cpu size={19} />
-          </div>
-          <span>Available sensors</span>
-          <strong>
-            {loadingSensors ? '—' : sensors.length}
-          </strong>
-          <small>Sensors available for configuration</small>
-        </motion.article>
-
-        <motion.article
-          className="settings-summary-card"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
-        >
-          <div className="settings-summary-icon">
-            <Gauge size={19} />
-          </div>
-          <span>Selected sensor</span>
-          <strong>
-            {selectedSensor ? `#${selectedSensor.id}` : '—'}
-          </strong>
-          <small>
-            {selectedSensor?.name ?? 'Select a sensor to continue'}
-          </small>
-        </motion.article>
-
-        <motion.article
-          className="settings-summary-card"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-        >
-          <div className="settings-summary-icon">
-            <Activity size={19} />
-          </div>
-          <span>Configuration state</span>
-          <strong>
-            {loadingConfig
-              ? 'Loading'
-              : !selectedSensor
-                ? '—'
-                : configured
-                  ? 'Saved'
-                  : configError
-                    ? 'Error'
-                    : 'Not saved'}
-          </strong>
-          <small>
-            {configured
-              ? 'Stored in the database'
-              : 'Settings are not persisted until saved'}
-          </small>
-        </motion.article>
-      </section>
-
-      <section className="settings-workspace">
-        <aside className="settings-sensor-panel">
-          <div className="settings-panel-heading">
-            <div>
-              <span className="panel-eyebrow">
-                Configuration scope
-              </span>
-              <h2>Sensors</h2>
-            </div>
-
-            <span className="settings-count">
-              {sensors.length}
-            </span>
-          </div>
-
+      <section className="settings-workspace" style={{ display: 'block' }}>
+        <div className="settings-config-panel">
           {loadingSensors ? (
             <div className="settings-state">
               Loading sensors...
@@ -393,76 +326,55 @@ export function SettingsPage() {
               <Cpu size={24} />
               <strong>No sensors found</strong>
               <span>
-                Add a sensor to a machine before configuring AI detection.
+                Register a sensor on the Sensors page first.
               </span>
             </div>
           ) : (
-            <div className="settings-sensor-list">
-              {sensors.map((sensor) => {
-                const machine = machinesById.get(sensor.machine_id)
-                const active = sensor.id === selectedSensorId
+            <label className="settings-field">
+              <span>Sensor to configure</span>
+              <select
+                className="settings-input"
+                value={selectedSensorId ?? ''}
+                disabled={saving}
+                onChange={(event) =>
+                  selectSensor(
+                    event.target.value
+                      ? Number(event.target.value)
+                      : null,
+                  )
+                }
+              >
+                <option value="">Select a sensor…</option>
+                {machines.map((machine) => {
+                  const options = sensors.filter(
+                    (sensor) => sensor.machine_id === machine.id,
+                  )
 
-                return (
-                  <button
-                    key={sensor.id}
-                    type="button"
-                    className={
-                      active
-                        ? 'settings-sensor-option settings-sensor-option-selected'
-                        : 'settings-sensor-option'
-                    }
-                    onClick={() => {
-                        if (selectedSensorId === sensor.id) {
-                            setSelectedSensorId(null)
-                            setConfiguration(null)
-                            setDraft(null)
-                            setConfigError(null)
-                            setFormError(null)
-                            setFeedback(null)
-                            setLoadingConfig(false)
-                        } else {
-                            setSelectedSensorId(sensor.id)
-                        }
-                    }}
-                    aria-pressed={active}
-                  >
-                    <span className="settings-sensor-icon">
-                      <Cpu size={17} />
-                    </span>
+                  if (options.length === 0) return null
 
-                    <span className="settings-sensor-copy">
-                      <strong>{sensor.name}</strong>
-                      <small>
-                        {machine?.name ?? `Machine #${sensor.machine_id}`}
-                      </small>
-                      <small>
-                        {formatLabel(sensor.sensor_type)} · {sensor.unit}
-                      </small>
-                    </span>
-
-                    <span
-                      className={
-                        sensor.status.toLowerCase() === 'active'
-                          ? 'settings-sensor-status settings-sensor-status-active'
-                          : 'settings-sensor-status'
-                      }
-                    >
-                      {formatLabel(sensor.status)}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+                  return (
+                    <optgroup key={machine.id} label={machine.name}>
+                      {options.map((sensor) => (
+                        <option key={sensor.id} value={sensor.id}>
+                          {sensor.name} · {formatLabel(sensor.sensor_type)}
+                          {sensor.status.toLowerCase() === 'active'
+                            ? ''
+                            : ' (inactive)'}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )
+                })}
+              </select>
+            </label>
           )}
-        </aside>
 
-        <div className="settings-config-panel">
           {!selectedSensor ? (
             <div className="settings-empty settings-config-empty">
               <SlidersHorizontal size={26} />
               <strong>Select a sensor</strong>
               <span>
-                Choose a sensor from the list to inspect its AI detection settings.
+                Choose a sensor above to inspect its AI detection settings.
               </span>
             </div>
           ) : (
@@ -487,7 +399,7 @@ export function SettingsPage() {
                       : 'settings-config-badge settings-config-badge-unsaved'
                   }
                 >
-                  {configured ? 'Configuration saved' : 'Not configured'}
+                  {configured ? 'Configuration saved' : 'Using defaults'}
                 </span>
               </header>
 
@@ -611,7 +523,7 @@ export function SettingsPage() {
                       <label className="settings-field">
                         <span>History limit</span>
                         <small>
-                          Maximum number of historical readings retained.
+                          Maximum recent readings used for detection.
                         </small>
                         <input
                           type="number"
