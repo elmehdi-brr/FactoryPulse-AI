@@ -2,8 +2,15 @@ import pytest
 from httpx import AsyncClient
 
 from app.db.session import AsyncSessionLocal
+from app.schemas.sensor_reading import SensorReadingCreate
 from app.services.ai_automation_service import process_sensor_reading
-from app.services.sensor_reading_service import get_sensor_reading_by_id
+from app.services.ai_processing_state_service import (
+    get_ai_processing_state,
+)
+from app.services.sensor_reading_service import (
+    create_sensor_reading,
+    get_sensor_reading_by_id,
+)
 
 
 async def create_ai_sensor(
@@ -322,3 +329,103 @@ async def test_anomalous_sensor_reading_automatically_creates_alert(
     assert alert["severity"] == "medium"
     assert alert["status"] == "open"
     assert alert["title"] == "AI anomaly detected"
+
+
+async def test_inactive_sensor_rejects_new_readings_without_persisting(
+    client: AsyncClient,
+    auth_headers: dict[str, dict[str, str]],
+) -> None:
+    sensor_id = await create_ai_sensor(
+        client,
+        auth_headers["admin"],
+    )
+
+    update_response = await client.patch(
+        f"/sensors/{sensor_id}",
+        headers=auth_headers["admin"],
+        json={"status": "inactive"},
+    )
+
+    assert update_response.status_code == 200
+
+    reading_response = await client.post(
+        "/sensor-readings",
+        headers=auth_headers["admin"],
+        json={
+            "sensor_id": sensor_id,
+            "value": 50.0,
+        },
+    )
+
+    assert reading_response.status_code == 409
+    assert reading_response.json()["detail"] == (
+        "Sensor is inactive and cannot accept new readings"
+    )
+
+    readings_response = await client.get(
+        f"/sensors/{sensor_id}/readings",
+        headers=auth_headers["operator"],
+    )
+
+    assert readings_response.status_code == 200
+    assert readings_response.json() == []
+
+
+async def test_inactive_sensor_skips_ai_processing_for_existing_reading(
+    client: AsyncClient,
+    auth_headers: dict[str, dict[str, str]],
+) -> None:
+    sensor_id = await create_ai_sensor(
+        client,
+        auth_headers["admin"],
+    )
+
+    async with AsyncSessionLocal() as db:
+        reading = await create_sensor_reading(
+            db,
+            SensorReadingCreate(
+                sensor_id=sensor_id,
+                value=50.0,
+            ),
+        )
+        reading_id = reading.id
+
+    update_response = await client.patch(
+        f"/sensors/{sensor_id}",
+        headers=auth_headers["admin"],
+        json={"status": "inactive"},
+    )
+
+    assert update_response.status_code == 200
+
+    async with AsyncSessionLocal() as db:
+        reading = await get_sensor_reading_by_id(
+            db,
+            reading_id,
+        )
+
+        assert reading is not None
+
+        prediction = await process_sensor_reading(
+            db,
+            reading,
+        )
+
+        processing_state = await get_ai_processing_state(
+            db,
+            source_reading_id=reading_id,
+            model_name="statistical-zscore",
+            model_version="1.0",
+        )
+
+        assert prediction is None
+        assert processing_state is not None
+        assert processing_state.status == "skipped"
+
+    predictions_response = await client.get(
+        f"/sensors/{sensor_id}/predictions",
+        headers=auth_headers["operator"],
+    )
+
+    assert predictions_response.status_code == 200
+    assert predictions_response.json() == []

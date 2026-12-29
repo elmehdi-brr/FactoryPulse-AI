@@ -25,6 +25,7 @@ from app.services.sensor_ai_config_service import (
 from app.services.sensor_reading_service import (
     get_recent_readings_before,
 )
+from app.services.sensor_service import get_sensor_by_id
 
 
 async def process_sensor_reading(
@@ -52,6 +53,24 @@ async def process_sensor_reading(
     )
 
     processing_state_id = processing_state.id
+
+    sensor = await get_sensor_by_id(
+        db,
+        reading.sensor_id,
+    )
+
+    if (
+        sensor is None
+        or sensor.status.strip().lower() == "inactive"
+    ):
+        await complete_ai_processing_attempt(
+            db,
+            processing_state_id,
+            AIProcessingStatus.SKIPPED,
+        )
+
+        return None
+
 
     if not settings.is_enabled:
         await complete_ai_processing_attempt(
